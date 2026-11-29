@@ -39,3 +39,21 @@ Consultez les README de chaque dossier pour plus de détails :
 
 - [Frontend](./notes-frontend/README.md)
 - [Backend](./notes-backend/README.md)
+
+## Lancer avec Docker
+
+Prérequis : Docker Desktop démarré. Node et MySQL ne sont pas nécessaires sur le PC.
+
+```bash
+cp .env.example .env      # puis choisir un mot de passe
+npm run docker:up         # production : http://localhost:8080 (API sur :3001)
+npm run docker:dev        # développement avec rechargement : http://localhost:5173
+npm run docker:down       # arrêter (les notes sont conservées)
+npm run docker:reset      # arrêter et effacer la base (db/init.sql sera rejoué)
+```
+
+Lancer les tests dans le conteneur (mode dev démarré) :
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml exec frontend npm run test:run
+```

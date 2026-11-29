@@ -1,0 +1,20 @@
+# Surcharge pour le développement : ne contient que ce qui change.
+# Lancer : npm run docker:dev  (puis http://localhost:5173)
+services:
+  backend:
+    # nodemon -L (polling) : redémarre Express même si les fichiers sont sur un disque Windows
+    command: npx -y nodemon@3 -L server.js
+    volumes:
+      - ./notes-backend:/app
+      - /app/node_modules
+
+  frontend:
+    build:
+      context: ./notes-frontend
+      dockerfile: Dockerfile.dev
+    ports: ["5173:5173"]
+    environment:
+      VITE_USE_POLLING: "true"
+    volumes:
+      - ./notes-frontend:/app
+      - /app/node_modules
