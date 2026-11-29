@@ -1,115 +1,77 @@
-import { useEffect, useState, type SubmitEvent } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useEffect } from "react";
 import "./App.css";
 import Note from "./components/Note";
-import notesService, {
-  categoryLabels,
-  type NoteCategory,
-  type NoteData,
-} from "./services/notesService";
-import {
-  fetchNotes,
-  noteAdded,
-  noteRemoved,
-  noteUpdated,
-} from "./store/notesSlice";
-import type { AppDispatch, RootState } from "./store/store";
+import { categoryLabels, type NoteCategory } from "./services/notesService";
+import { useLocalStorage } from "./hooks/useLocalStorage";
+import { useNotes } from "./hooks/useNotes";
+import { useOnlineStatus } from "./hooks/useOnlineStatus";
+
+type Theme = "light" | "dark";
+
+const isTheme = (value: unknown): value is Theme =>
+  value === "light" || value === "dark";
 
 function App() {
-  const dispatch = useDispatch<AppDispatch>();
-  const notes = useSelector((state: RootState) => state.notes.items);
-  const loading = useSelector(
-    (state: RootState) => state.notes.status === "loading",
+  const {
+    addNote,
+    categoryFilter,
+    deleteNote,
+    error,
+    loading,
+    newCategory,
+    newCompleted,
+    newNote,
+    search,
+    setCategoryFilter,
+    setNewCategory,
+    setNewCompleted,
+    setNewNote,
+    setSearch,
+    showAll,
+    toggleCompleted,
+    toggleImportance,
+    toggleShowAll,
+    visibleNotes,
+  } = useNotes();
+  const [theme, setTheme] = useLocalStorage<Theme>(
+    "notes-app:theme",
+    "light",
+    isTheme,
   );
-  const [newNote, setNewNote] = useState("");
-  const [newCompleted, setNewCompleted] = useState(false);
-  const [newCategory, setNewCategory] = useState<NoteCategory>("PERSONAL");
-  const [categoryFilter, setCategoryFilter] = useState<NoteCategory | "toutes">(
-    "toutes",
-  );
-  const [showAll, setShowAll] = useState(true);
-  const [error, setError] = useState("");
+  const isOnline = useOnlineStatus();
 
   useEffect(() => {
-    dispatch(fetchNotes())
-      .unwrap()
-      .then(() => setError(""))
-      .catch(() => setError("Impossible de charger les notes."));
-  }, [dispatch]);
-
-  const addNote = async (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const content = newNote.trim();
-    if (!content) return;
-
-    try {
-      const createdNote = await notesService.create({
-        content,
-        important: false,
-        completed: newCompleted,
-        category: newCategory,
-      });
-      dispatch(noteAdded(createdNote));
-      setNewNote("");
-      setNewCompleted(false);
-      setNewCategory("PERSONAL");
-      setError("");
-    } catch {
-      setError("Impossible d’ajouter la note.");
-    }
-  };
-
-  const toggleImportance = async (note: NoteData) => {
-    try {
-      const updatedNote = await notesService.update(note.id, {
-        ...note,
-        important: !note.important,
-      });
-      dispatch(noteUpdated(updatedNote));
-      setError("");
-    } catch {
-      setError("Impossible de modifier l’importance de la note.");
-    }
-  };
-
-  const toggleCompleted = async (note: NoteData) => {
-    try {
-      const updatedNote = await notesService.update(note.id, {
-        ...note,
-        completed: !note.completed,
-      });
-      dispatch(noteUpdated(updatedNote));
-      setError("");
-    } catch {
-      setError("Impossible de modifier l’état de la note.");
-    }
-  };
-
-  const deleteNote = async (id: NoteData["id"]) => {
-    try {
-      await notesService.remove(id);
-      dispatch(noteRemoved(id));
-      setError("");
-    } catch {
-      setError("Impossible de supprimer la note.");
-    }
-  };
-
-  const visibleNotes = notes.filter(
-    (note) =>
-      (showAll || note.important) &&
-      (categoryFilter === "toutes" || note.category === categoryFilter),
-  );
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
 
   return (
     <main className="notes-app">
       <header className="notes-header">
-        <p className="eyebrow">Votre espace personnel</p>
+        <div className="notes-header-top">
+          <p className="eyebrow">Votre espace personnel</p>
+          <button
+            className="button-theme"
+            type="button"
+            onClick={() =>
+              setTheme((current) => (current === "light" ? "dark" : "light"))
+            }
+            aria-label={`Activer le thème ${theme === "light" ? "sombre" : "clair"}`}
+          >
+            {theme === "light" ? "Mode sombre" : "Mode clair"}
+          </button>
+        </div>
         <h1>Notes</h1>
         <p className="notes-subtitle">
           Toutes vos idées importantes, au même endroit.
         </p>
       </header>
+
+      {!isOnline && (
+        <p className="offline-message" role="status">
+          Vous êtes hors ligne. Les modifications ne peuvent pas être
+          enregistrées auprès du serveur.
+        </p>
+      )}
 
       <form className="note-form" onSubmit={addNote}>
         <label htmlFor="note-content">Ajouter une note</label>
@@ -136,13 +98,13 @@ function App() {
             setNewCategory(event.target.value as NoteCategory)
           }
         >
-          {(
-            Object.entries(categoryLabels) as [NoteCategory, string][]
-          ).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
+          {(Object.entries(categoryLabels) as [NoteCategory, string][]).map(
+            ([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ),
+          )}
         </select>
         <label className="check-field" htmlFor="note-completed">
           <input
@@ -178,7 +140,7 @@ function App() {
           <button
             className="button-filter"
             type="button"
-            onClick={() => setShowAll((current) => !current)}
+            onClick={toggleShowAll}
             aria-pressed={!showAll}
           >
             {showAll ? "Voir les importantes" : "Voir toutes les notes"}
@@ -187,23 +149,28 @@ function App() {
             <span>Catégorie :</span>
             <select
               value={categoryFilter}
-              onChange={(event) =>
-                setCategoryFilter(
-                  event.target.value as NoteCategory | "toutes",
-                )
-              }
+              onChange={(event) => setCategoryFilter(event.target.value)}
             >
               <option value="toutes">Toutes</option>
-              {(
-                Object.entries(categoryLabels) as [NoteCategory, string][]
-              ).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
+              {(Object.entries(categoryLabels) as [NoteCategory, string][]).map(
+                ([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ),
+              )}
             </select>
           </label>
         </div>
+        <label className="search-field">
+          <span>Rechercher une note</span>
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Saisissez un mot-clé..."
+          />
+        </label>
         {visibleNotes.length > 0 ? (
           <ul className="notes-list">
             {visibleNotes.map((note) => (
@@ -219,13 +186,15 @@ function App() {
         ) : (
           !loading && (
             <p className="empty-state">
-              {showAll
-                ? categoryFilter === "toutes"
-                  ? "Aucune note pour le moment. Ajoutez votre première idée ci-dessus."
-                  : "Aucune note dans cette catégorie."
-                : categoryFilter === "toutes"
-                  ? "Aucune note importante pour le moment."
-                  : "Aucune note importante dans cette catégorie."}
+              {search.trim()
+                ? "Aucune note ne correspond à votre recherche."
+                : showAll
+                  ? categoryFilter === "toutes"
+                    ? "Aucune note pour le moment. Ajoutez votre première idée ci-dessus."
+                    : "Aucune note dans cette catégorie."
+                  : categoryFilter === "toutes"
+                    ? "Aucune note importante pour le moment."
+                    : "Aucune note importante dans cette catégorie."}
             </p>
           )
         )}

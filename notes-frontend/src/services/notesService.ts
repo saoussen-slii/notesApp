@@ -18,7 +18,10 @@ export type NoteData = {
   category: NoteCategory;
 };
 
-const api = axios.create({ baseURL: "http://localhost:3001/notes" });
+// URL de l'API : variable Vite (intégrée au build), sinon le backend local
+const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
+
+const api = axios.create({ baseURL: `${API_URL}/notes` });
 
 const getAll = async () => {
   const response = await api.get<NoteData[]>("", {

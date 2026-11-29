@@ -8,12 +8,13 @@ const port = 3001;
 app.use(cors());
 app.use(express.json());
 
+// Configuration lue dans l'environnement (Docker) avec des valeurs par défaut (mode local)
 const pool = mysql.createPool({
-  host: "localhost",
-  port: 3306,
-  user: "root",
-  password: "",
-  database: "notes_app",
+  host: process.env.DB_HOST ?? "localhost",
+  port: Number(process.env.DB_PORT ?? 3306),
+  user: process.env.DB_USER ?? "root",
+  password: process.env.DB_PASSWORD ?? "",
+  database: process.env.DB_NAME ?? "notes_app",
 });
 
 const noteCategories = ["PERSONAL", "SCHOOL", "WORK"];

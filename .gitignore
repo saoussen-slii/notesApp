@@ -1,0 +1,4 @@
+# Secrets de Docker Compose
+.env
+.env.*
+!.env.example
